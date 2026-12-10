@@ -403,6 +403,10 @@ export type LinkedinSnapshot = {
   hasCustomPhoto: boolean | null;
   hasCustomBanner: boolean | null;
   location: string;
+  /** Projects and publications (official export). */
+  projects?: string[];
+  /** Sections the source cannot contain (e.g. the export has no "featured"); never treated as empty. */
+  unavailable?: string[];
 };
 
 export const linkedinProfiles = pgTable(

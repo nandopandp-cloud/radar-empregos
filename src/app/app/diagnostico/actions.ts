@@ -12,8 +12,28 @@ import { jobSearches, linkedinProfiles, profileDiagnostics, resumes } from "@/li
 import { integrations } from "@/lib/env";
 import { extractFileText, FileExtractionError } from "@/lib/files/extract";
 import { getLinkedinSource, saveLinkedinUrl } from "@/lib/data/linkedin";
+import type { LinkedinSnapshot } from "@/lib/db/schema";
+import { buildSnapshotFromExport, exportFileKey, MAX_EXPORT_CHARS, type ExportFiles } from "@/lib/linkedin/export";
 import { checkProfileText } from "@/lib/linkedin/input-check";
 import { requireUserForAction } from "@/lib/session";
+
+/** Profile CSVs read in the browser from LinkedIn's ZIP; re-validated here (names, sizes, types). */
+function parseExportField(value: FormDataEntryValue | null): ExportFiles | null {
+  if (typeof value !== "string" || !value || value.length > MAX_EXPORT_CHARS) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== "object") return null;
+  const files: ExportFiles = {};
+  for (const [name, text] of Object.entries(raw as Record<string, unknown>)) {
+    const key = exportFileKey(name);
+    if (key && typeof text === "string") files[key] = text;
+  }
+  return files["profile.csv"] || files["positions.csv"] ? files : null;
+}
 
 /** Accepts "linkedin.com/in/x", "www.linkedin.com/in/x/" or a full URL. */
 function normalizeLinkedinUrl(v: string) {
@@ -22,7 +42,7 @@ function normalizeLinkedinUrl(v: string) {
 }
 
 const baseSchema = z.object({
-  source: z.enum(["pdf", "paste", "resume", "manual"]),
+  source: z.enum(["export", "pdf", "paste", "resume", "manual"]),
   url: z
     .string()
     .trim()
@@ -52,7 +72,17 @@ export async function createDiagnostic(_: ActionState, formData: FormData): Prom
     const url = parsed.data.url ?? saved.url;
 
     let rawText = "";
-    if (source === "pdf") {
+    let structured: LinkedinSnapshot | null = null;
+    if (source === "export") {
+      const files = parseExportField(formData.get("exportFiles"));
+      if (!files) {
+        const msg = "Selecione o arquivo ZIP que o LinkedIn enviou (cópia dos seus dados).";
+        return { ok: false, error: msg, fieldErrors: { exportFiles: [msg] } };
+      }
+      const built = buildSnapshotFromExport(files);
+      rawText = built.rawText;
+      structured = built.snapshot;
+    } else if (source === "pdf") {
       const file = formData.get("file");
       if (!(file instanceof File) || !file.size) return { ok: false, fieldErrors: { file: ["Envie o PDF exportado do LinkedIn."] }, error: "Revise os campos destacados." };
       rawText = (await extractFileText(file)).text;
@@ -108,7 +138,7 @@ export async function createDiagnostic(_: ActionState, formData: FormData): Prom
     if (parsed.data.url && parsed.data.url !== saved.url) await saveLinkedinUrl(user.id, parsed.data.url);
     const [snapshot] = await db
       .insert(linkedinProfiles)
-      .values({ userId: user.id, url, source, rawText, data: null })
+      .values({ userId: user.id, url, source, rawText, data: structured })
       .returning({ id: linkedinProfiles.id });
     const [diag] = await db
       .insert(profileDiagnostics)

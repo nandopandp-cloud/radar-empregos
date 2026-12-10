@@ -2,7 +2,7 @@ import "server-only";
 import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
 
-export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 3.9 * 1024 * 1024;
 
 export const ACCEPTED_MIME = {
   "application/pdf": "pdf",
@@ -24,7 +24,7 @@ export function detectKind(file: File): "pdf" | "docx" | null {
 export async function extractFileText(file: File): Promise<{ text: string; kind: "pdf" | "docx" }> {
   const kind = detectKind(file);
   if (!kind) throw new FileExtractionError("Formato não suportado. Envie um arquivo PDF ou DOCX.");
-  if (file.size > MAX_UPLOAD_BYTES) throw new FileExtractionError("Arquivo acima de 8 MB.");
+  if (file.size > MAX_UPLOAD_BYTES) throw new FileExtractionError("Arquivo acima de 3,9 MB. Envie uma versão menor (por exemplo, sem imagens).");
   if (file.size === 0) throw new FileExtractionError("Arquivo vazio.");
 
   const buffer = new Uint8Array(await file.arrayBuffer());

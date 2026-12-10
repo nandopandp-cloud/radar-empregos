@@ -23,7 +23,7 @@ import { requireUser } from "@/lib/session";
 export const metadata: Metadata = { title: "Diagnóstico do LinkedIn" };
 export const maxDuration = 300;
 
-const SOURCE_LABEL: Record<string, string> = { pdf: "PDF do LinkedIn", paste: "Página copiada", resume: "Currículo", manual: "Preenchimento manual" };
+const SOURCE_LABEL: Record<string, string> = { export: "Dados do LinkedIn", pdf: "PDF do LinkedIn", paste: "Página copiada", resume: "Currículo", manual: "Preenchimento manual" };
 
 async function Content() {
   const user = await requireUser();

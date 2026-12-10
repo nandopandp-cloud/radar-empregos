@@ -44,7 +44,7 @@ export function ResumeUpload() {
       >
         <UploadIcon className="size-5 text-muted-foreground" />
         <span className="text-sm font-medium">{name || "Selecione seu currículo (PDF ou DOCX)"}</span>
-        <span className="text-xs text-muted-foreground">Até 8 MB. O texto é extraído e analisado; nada é publicado.</span>
+        <span className="text-xs text-muted-foreground">Até 3,9 MB. O texto é extraído e analisado; nada é publicado.</span>
         <input
           id="resume-file"
           name="file"

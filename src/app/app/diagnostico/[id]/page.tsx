@@ -277,6 +277,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 }
 
 const MATERIAL_LABEL: Record<string, string> = {
+  export: "Exportação oficial de dados do LinkedIn",
   pdf: "PDF enviado",
   paste: "Conteúdo colado",
   resume: "Currículo importado",

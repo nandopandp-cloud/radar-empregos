@@ -251,3 +251,30 @@ describe("diagnostic from the LinkedIn profile", () => {
     expect(res.error).toMatch(/Capture o conteúdo/);
   });
 });
+
+describe("diagnostic from LinkedIn's official data export", () => {
+  it("stores the structured profile directly, without the AI extraction step", async () => {
+    as(ana);
+    const exportFiles = JSON.stringify({
+      "Profile.csv": "First Name,Last Name,Headline,Summary,Geo Location\nAna,X,Head de Produto,Resumo da Ana,Lisboa\n",
+      "Positions.csv": "Company Name,Title,Description,Location,Started On,Finished On\nAcme,Head de Produto,Liderou o time,Lisboa,Jan 2020,\n",
+      "messages.csv": "FROM,TO,CONTENT\nx,y,não deve ser lido\n",
+    });
+    await expect(
+      diagnostic.createDiagnostic({}, form({ source: "export", url: "", jobSearchId: "", exportFiles })),
+    ).rejects.toMatchObject({ url: expect.stringMatching(/^\/app\/diagnostico\//) });
+    const [capture] = await db
+      .select()
+      .from(schema.linkedinProfiles)
+      .where(eq(schema.linkedinProfiles.source, "export"));
+    expect(capture.userId).toBe(ana.id);
+    expect(capture.data).toMatchObject({ headline: "Head de Produto", about: "Resumo da Ana", location: "Lisboa" });
+    expect(capture.rawText).not.toContain("não deve ser lido");
+  });
+
+  it("asks for the ZIP when nothing was selected", async () => {
+    as(ana);
+    const res = await diagnostic.createDiagnostic({}, form({ source: "export", url: "", jobSearchId: "", exportFiles: "" }));
+    expect(res.fieldErrors?.exportFiles).toBeDefined();
+  });
+});

@@ -1,9 +1,10 @@
 "use client";
 
-import { ClipboardPasteIcon, ExternalLinkIcon, FileDownIcon, FileTextIcon, PencilLineIcon } from "lucide-react";
+import { ClipboardPasteIcon, DatabaseIcon, ExternalLinkIcon, FileDownIcon, FileTextIcon, PencilLineIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 import { createDiagnostic } from "@/app/app/diagnostico/actions";
 import { SubmitButton } from "@/components/app/submit-button";
+import { ExportPicker } from "@/components/diagnostic/export-picker";
 import { useActionFeedback } from "@/components/app/use-action-feedback";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -12,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { initialActionState } from "@/lib/action-state";
 import { cn } from "@/lib/utils";
 
-type Source = "pdf" | "paste" | "resume" | "manual";
+type Source = "export" | "pdf" | "paste" | "resume" | "manual";
 
 function normalizeProfileUrl(v: string): string | null {
   const t = v.trim();
@@ -21,8 +22,9 @@ function normalizeProfileUrl(v: string): string | null {
 }
 
 const SOURCES: { value: Source; label: string; hint: string; icon: React.ElementType }[] = [
-  { value: "paste", label: "Colar da página", hint: "Mais rápido", icon: ClipboardPasteIcon },
-  { value: "pdf", label: "PDF do LinkedIn", hint: "Opcional · mais completo", icon: FileDownIcon },
+  { value: "export", label: "Dados do LinkedIn", hint: "Recomendado · mais preciso", icon: DatabaseIcon },
+  { value: "pdf", label: "PDF do perfil", hint: "Na hora · “Salvar como PDF”", icon: FileDownIcon },
+  { value: "paste", label: "Colar da página", hint: "Alternativa rápida", icon: ClipboardPasteIcon },
   { value: "resume", label: "Usar currículo", hint: "Último importado", icon: FileTextIcon },
   { value: "manual", label: "Preencher", hint: "Seção a seção", icon: PencilLineIcon },
 ];
@@ -40,7 +42,7 @@ export function NewDiagnosticForm({
   defaultUrl?: string;
   submitLabel?: string;
 }) {
-  const [source, setSource] = useState<Source>("paste");
+  const [source, setSource] = useState<Source>("export");
   const [url, setUrl] = useState(defaultUrl);
   const profileHref = normalizeProfileUrl(url);
   const [state, action] = useActionState(createDiagnostic, initialActionState);
@@ -76,14 +78,14 @@ export function NewDiagnosticForm({
           </Button>
         </div>
         <FieldDescription>
-          O LinkedIn não permite que outros sistemas leiam perfis pelo link (exige login e proíbe leitura automatizada). Por isso, o
-          conteúdo vem de você no passo 2 — leva menos de um minuto.
+          Identifica o seu perfil. O LinkedIn não permite que outros sistemas leiam perfis pelo link, então no passo 2 você traz o conteúdo
+          pelos canais oficiais do próprio LinkedIn.
         </FieldDescription>
         {err("url") && <FieldError>{err("url")}</FieldError>}
       </Field>
 
       <p className="text-sm font-medium">2. Conteúdo do perfil</p>
-      <div role="radiogroup" aria-label="Origem do conteúdo" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="radiogroup" aria-label="Origem do conteúdo" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {SOURCES.map((s) => (
           <button
             key={s.value}
@@ -105,13 +107,14 @@ export function NewDiagnosticForm({
       </div>
 
       <FieldGroup>
+        {source === "export" && <ExportPicker error={err("exportFiles")} />}
         {source === "pdf" && (
           <Field data-invalid={!!err("file")}>
-            <FieldLabel htmlFor="file">PDF exportado do LinkedIn (opcional)</FieldLabel>
+            <FieldLabel htmlFor="file">PDF do seu perfil no LinkedIn</FieldLabel>
             <Input id="file" name="file" type="file" accept=".pdf,application/pdf" />
             <FieldDescription>
-              No seu perfil, clique em <strong>Recursos</strong> → <strong>Salvar como PDF</strong>. Use esse arquivo — não um CV ou portfólio
-              —, pois é a exportação oficial e traz todas as experiências.
+              No seu perfil, clique em <strong>Recursos</strong> → <strong>Salvar como PDF</strong>. É gerado na hora pelo próprio LinkedIn,
+              sem barra lateral. Use esse arquivo, não um CV ou portfólio.
             </FieldDescription>
             {err("file") && <FieldError>{err("file")}</FieldError>}
           </Field>

@@ -83,6 +83,7 @@ export function renderCandidateContext(b: ProfileBundle): string {
 }
 
 export function renderLinkedinSnapshot(s: LinkedinSnapshot, label = "perfil_linkedin_atual"): string {
+  const na = (key: string, empty: string) => (s.unavailable?.includes(key) ? "(não incluído na fonte; não avaliar como vazio)" : empty);
   return [
     `<${label}>`,
     `Headline: ${s.headline || "(vazia)"}`,
@@ -96,11 +97,13 @@ export function renderLinkedinSnapshot(s: LinkedinSnapshot, label = "perfil_link
         )
       : ["(nenhuma)"]),
     `Competências (${s.skills.length}): ${s.skills.join(", ") || "(nenhuma)"}`,
-    `Em destaque: ${s.featured.join("; ") || "(vazio)"}`,
+    `Em destaque: ${s.featured.join("; ") || na("featured", "(vazio)")}`,
+    ...(s.projects?.length ? [`Projetos e publicações: ${s.projects.join("; ")}`] : []),
     `Formação: ${s.education.join("; ") || "(vazio)"}`,
     `Certificações: ${s.certifications.join("; ") || "(vazio)"}`,
     `Idiomas: ${s.languages.join("; ") || "(vazio)"}`,
     `Recomendações recebidas: ${s.recommendationsCount ?? "desconhecido"}`,
+    ...(s.unavailable?.includes("photo") ? ["Foto e banner: não incluídos na fonte (orientação apenas qualitativa)."] : []),
     `</${label}>`,
   ].join("\n");
 }

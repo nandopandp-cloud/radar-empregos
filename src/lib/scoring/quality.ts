@@ -26,6 +26,8 @@ export function composeScore(criteria: ScoreCriterion[]): ScoreBreakdown {
   return { total, criteria: normalized, disclaimer: SCORE_DISCLAIMER };
 }
 
+const FEATURED_LABEL = "Seção Em destaque utilizada";
+
 export type CompletenessItem = { label: string; ok: boolean; points: number };
 
 /** Deterministic completeness of the LinkedIn snapshot. */
@@ -48,14 +50,16 @@ export function completeness(s: LinkedinSnapshot): {
     { label: "Pelo menos 10 competências", ok: s.skills.length >= 10, points: 10 },
     { label: "Formação acadêmica", ok: s.education.length > 0, points: 8 },
     { label: "Idiomas informados", ok: s.languages.length > 0, points: 7 },
-    { label: "Seção Em destaque utilizada", ok: s.featured.length > 0, points: 8 },
+    { label: FEATURED_LABEL, ok: s.featured.length > 0, points: 8 },
     { label: "Certificações", ok: s.certifications.length > 0, points: 4 },
     { label: "Recomendações recebidas", ok: (s.recommendationsCount ?? 0) > 0, points: 5 },
     { label: "Localização informada", ok: s.location.trim().length > 0, points: 3 },
   ];
-  const max = items.reduce((t, i) => t + i.points, 0);
-  const got = items.filter((i) => i.ok).reduce((t, i) => t + i.points, 0);
-  return { value: clamp((got / max) * 100), items };
+  // Items the source cannot show (e.g. "featured" in the official export) are left out, not failed.
+  const considered = s.unavailable?.includes("featured") ? items.filter((i) => i.label !== FEATURED_LABEL) : items;
+  const max = considered.reduce((t, i) => t + i.points, 0);
+  const got = considered.filter((i) => i.ok).reduce((t, i) => t + i.points, 0);
+  return { value: clamp((got / max) * 100), items: considered };
 }
 
 export type CoverageResult = {
@@ -114,5 +118,6 @@ export function snapshotToText(s: LinkedinSnapshot): string {
     s.skills.join(", "),
     s.certifications.join(", "),
     s.languages.join(", "),
+    ...(s.projects ?? []),
   ].join("\n");
 }
