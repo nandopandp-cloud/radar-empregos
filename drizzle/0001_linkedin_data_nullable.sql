@@ -1,0 +1,1 @@
+ALTER TABLE "linkedin_profiles" ALTER COLUMN "data" DROP NOT NULL;

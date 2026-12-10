@@ -46,3 +46,10 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# env files (only the example is committed)
+.env*
+!.env.example
+
+# local dev database (PGlite)
+/.data
