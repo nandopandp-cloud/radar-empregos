@@ -186,6 +186,8 @@ export const professionalProfiles = pgTable("professional_profiles", {
   city: text("city"),
   currentTitle: text("current_title"),
   summary: text("summary"),
+  /** The user's LinkedIn profile: main source of truth for diagnostics and optimization. */
+  linkedinUrl: text("linkedin_url"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", {
     withTimezone: true,
   }),

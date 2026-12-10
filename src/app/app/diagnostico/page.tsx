@@ -8,9 +8,10 @@ import { IntegrationNotice } from "@/components/app/integration-notice";
 import { PageContainer, PageHeader, SectionTitle } from "@/components/app/page-header";
 import { PageSkeleton } from "@/components/app/page-skeleton";
 import { StatusBadge } from "@/components/app/status-badge";
-import { NewDiagnosticForm } from "@/components/diagnostic/new-diagnostic-form";
+import { LinkedinSource } from "@/components/diagnostic/linkedin-source";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { getLinkedinSource } from "@/lib/data/linkedin";
 import { listCompletedSearches } from "@/lib/data/market";
 import { db } from "@/lib/db";
 import { profileDiagnostics, resumes } from "@/lib/db/schema";
@@ -22,11 +23,11 @@ import { requireUser } from "@/lib/session";
 export const metadata: Metadata = { title: "Diagnóstico do LinkedIn" };
 export const maxDuration = 300;
 
-const SOURCE_LABEL: Record<string, string> = { pdf: "PDF do LinkedIn", paste: "Conteúdo colado", resume: "Currículo", manual: "Preenchimento manual" };
+const SOURCE_LABEL: Record<string, string> = { pdf: "PDF do LinkedIn", paste: "Página copiada", resume: "Currículo", manual: "Preenchimento manual" };
 
 async function Content() {
   const user = await requireUser();
-  const [history, searches, resume] = await Promise.all([
+  const [history, searches, resume, linkedin] = await Promise.all([
     db.query.profileDiagnostics.findMany({
       where: eq(profileDiagnostics.userId, user.id),
       orderBy: desc(profileDiagnostics.createdAt),
@@ -35,6 +36,7 @@ async function Content() {
     }),
     listCompletedSearches(user.id),
     db.query.resumes.findFirst({ where: eq(resumes.userId, user.id), columns: { id: true } }),
+    getLinkedinSource(user.id),
   ]);
   const snapshots = history.length
     ? await db.query.linkedinProfiles.findMany({
@@ -51,16 +53,28 @@ async function Content() {
       <IntegrationNotice require={["ai"]} />
       <Card>
         <CardHeader>
-          <CardTitle>Novo diagnóstico</CardTitle>
+          <CardTitle>Seu perfil do LinkedIn</CardTitle>
           <CardDescription>
-            Avaliamos headline, sobre, experiências, competências, em destaque e informações complementares, comparando com seu
-            histórico e seus objetivos.
+            {linkedin.capture
+              ? "A fonte principal de cada diagnóstico. Refaça quando quiser: a análise parte sempre da captura mais recente do seu perfil."
+              : "Informe o link do seu perfil e capture o conteúdo uma vez. Depois, refazer o diagnóstico é um clique."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <NewDiagnosticForm
+          <LinkedinSource
             aiReady={integrations().ai}
             hasResume={Boolean(resume)}
+            url={linkedin.url}
+            capture={
+              linkedin.capture
+                ? {
+                    sourceLabel: SOURCE_LABEL[linkedin.capture.source] ?? linkedin.capture.source,
+                    capturedAt: formatDateTime(linkedin.capture.createdAt),
+                    chars: linkedin.capture.chars,
+                    sections: linkedin.capture.sections.length,
+                  }
+                : null
+            }
             searches={searches
               .filter((s) => s.listingsCount > 0)
               .map((s) => ({ id: s.id, label: `${s.role} · ${s.country} · ${s.listingsCount} vagas · ${formatDateTime(s.completedAt)}` }))}

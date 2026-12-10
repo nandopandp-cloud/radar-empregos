@@ -1,0 +1,1 @@
+ALTER TABLE "professional_profiles" ADD COLUMN "linkedin_url" text;

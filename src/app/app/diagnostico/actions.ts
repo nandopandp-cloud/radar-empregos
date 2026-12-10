@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { jobSearches, linkedinProfiles, profileDiagnostics, resumes } from "@/lib/db/schema";
 import { integrations } from "@/lib/env";
 import { extractFileText, FileExtractionError } from "@/lib/files/extract";
+import { getLinkedinSource, saveLinkedinUrl } from "@/lib/data/linkedin";
 import { checkProfileText } from "@/lib/linkedin/input-check";
 import { requireUserForAction } from "@/lib/session";
 
@@ -46,7 +47,9 @@ export async function createDiagnostic(_: ActionState, formData: FormData): Prom
       jobSearchId: formData.get("jobSearchId") ?? "",
     });
     if (!parsed.success) return fromZodError(parsed.error);
-    const { source, url, jobSearchId } = parsed.data;
+    const { source, jobSearchId } = parsed.data;
+    const saved = await getLinkedinSource(user.id);
+    const url = parsed.data.url ?? saved.url;
 
     let rawText = "";
     if (source === "pdf") {
@@ -102,6 +105,7 @@ export async function createDiagnostic(_: ActionState, formData: FormData): Prom
       if (!own) return { ok: false, error: "Pesquisa de mercado inválida." };
     }
 
+    if (parsed.data.url && parsed.data.url !== saved.url) await saveLinkedinUrl(user.id, parsed.data.url);
     const [snapshot] = await db
       .insert(linkedinProfiles)
       .values({ userId: user.id, url, source, rawText, data: null })
@@ -120,6 +124,39 @@ export async function createDiagnostic(_: ActionState, formData: FormData): Prom
     after(() => runDiagnostic(diag.id));
   } catch (e) {
     if (e instanceof FileExtractionError) return { ok: false, error: e.message };
+    return actionError(e);
+  }
+  revalidatePath("/app", "layout");
+  redirect(`/app/diagnostico/${diagnosticId}`);
+}
+
+/** One click: a new diagnostic from the latest captured content of the user's LinkedIn profile. */
+export async function rediagnose(_: ActionState, formData: FormData): Promise<ActionState> {
+  let diagnosticId: string;
+  try {
+    const user = await requireUserForAction();
+    if (!integrations().ai) return { ok: false, error: "A integração com a Anthropic API está pendente. O diagnóstico não pode ser executado." };
+    const jobSearchId = z
+      .string()
+      .transform((v) => (v === "" ? null : v))
+      .nullable()
+      .pipe(z.uuid().nullable())
+      .parse(formData.get("jobSearchId") ?? "");
+    const { capture } = await getLinkedinSource(user.id);
+    if (!capture) return { ok: false, error: "Capture o conteúdo do seu perfil do LinkedIn antes de refazer o diagnóstico." };
+    if (jobSearchId) {
+      const own = await db.query.jobSearches.findFirst({
+        where: and(eq(jobSearches.id, jobSearchId), eq(jobSearches.userId, user.id)),
+      });
+      if (!own) return { ok: false, error: "Pesquisa de mercado inválida." };
+    }
+    const [diag] = await db
+      .insert(profileDiagnostics)
+      .values({ userId: user.id, linkedinProfileId: capture.id, jobSearchId, status: "queued", progress: "Na fila…" })
+      .returning({ id: profileDiagnostics.id });
+    diagnosticId = diag.id;
+    after(() => runDiagnostic(diag.id));
+  } catch (e) {
     return actionError(e);
   }
   revalidatePath("/app", "layout");

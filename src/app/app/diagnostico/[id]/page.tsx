@@ -72,7 +72,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           )}
         </div>
       </div>
-      <DiagnosticActions id={diag.id} status={status} />
+      <DiagnosticActions id={diag.id} status={status} jobSearchId={diag.jobSearchId} />
     </div>
   );
 

@@ -41,6 +41,7 @@ const schema = await import("@/lib/db/schema");
 const profile = await import("@/app/app/perfil/actions");
 const optimization = await import("@/app/app/otimizacao/actions");
 const market = await import("@/app/app/mercado/actions");
+const diagnostic = await import("@/app/app/diagnostico/actions");
 const { GET: exportRoute } = await import("@/app/api/export/[id]/route");
 
 const ana = { id: "user-ana", name: "Ana", email: "ana@example.test" };
@@ -199,5 +200,54 @@ describe("export route", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toContain("attachment");
     expect(await res.text()).toContain("Head of Product | SaaS B2B | Lisboa");
+  });
+});
+
+describe("diagnostic from the LinkedIn profile", () => {
+  const filler = "Liderei times de design e produto, estruturando processos e métricas de experiência. ".repeat(6);
+  const profilePage = `Sobre\n${filler}\nExperiência\nHead de Produto e Experiência\nJovens Gênios · Tempo integral\n${filler}`;
+
+  it("rejects material that is not a profile, without calling the AI", async () => {
+    as(ana);
+    const res = await diagnostic.createDiagnostic({}, form({ source: "paste", url: "", jobSearchId: "", content: "VISUALIZAR CV" }));
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/caracteres/);
+    expect(h.scheduled).toHaveLength(0);
+  });
+
+  it("explains that the link alone cannot be read", async () => {
+    as(ana);
+    const res = await diagnostic.createDiagnostic({}, form({ source: "paste", url: "linkedin.com/in/ana", jobSearchId: "", content: "" }));
+    expect(res.error).toMatch(/não permite ler o perfil a partir do link/);
+  });
+
+  it("saves the profile link with the first capture", async () => {
+    as(ana);
+    await expect(
+      diagnostic.createDiagnostic({}, form({ source: "paste", url: "linkedin.com/in/ana/", jobSearchId: "", content: profilePage })),
+    ).rejects.toMatchObject({ url: expect.stringMatching(/^\/app\/diagnostico\//) });
+    const [p] = await db.select().from(schema.professionalProfiles).where(eq(schema.professionalProfiles.userId, ana.id));
+    expect(p.linkedinUrl).toBe("https://linkedin.com/in/ana");
+  });
+
+  it("re-runs in one click from the latest valid capture, skipping invalid ones", async () => {
+    as(ana);
+    const [valid] = await db
+      .select()
+      .from(schema.linkedinProfiles)
+      .where(eq(schema.linkedinProfiles.rawText, profilePage.trim()));
+    // A later, invalid capture (e.g. a CV cover page) must not become the source.
+    await db.insert(schema.linkedinProfiles).values({ userId: ana.id, source: "pdf", rawText: "VISUALIZAR CV" });
+    await expect(diagnostic.rediagnose({}, form({ jobSearchId: "" }))).rejects.toMatchObject({ url: expect.any(String) });
+    const diags = await db.select().from(schema.profileDiagnostics).where(eq(schema.profileDiagnostics.userId, ana.id));
+    expect(diags).toHaveLength(2);
+    expect(diags.every((d) => d.linkedinProfileId === valid.id)).toBe(true);
+  });
+
+  it("never uses another user's capture", async () => {
+    as(bruno);
+    const res = await diagnostic.rediagnose({}, form({ jobSearchId: "" }));
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/Capture o conteúdo/);
   });
 });

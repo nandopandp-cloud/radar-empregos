@@ -31,13 +31,17 @@ export function NewDiagnosticForm({
   searches,
   hasResume,
   aiReady,
+  defaultUrl = "",
+  submitLabel = "Executar diagnóstico",
 }: {
   searches: { id: string; label: string }[];
   hasResume: boolean;
   aiReady: boolean;
+  defaultUrl?: string;
+  submitLabel?: string;
 }) {
   const [source, setSource] = useState<Source>("paste");
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(defaultUrl);
   const profileHref = normalizeProfileUrl(url);
   const [state, action] = useActionState(createDiagnostic, initialActionState);
   useActionFeedback(state);
@@ -190,7 +194,7 @@ export function NewDiagnosticForm({
         </div>
       </FieldGroup>
       {state.error && !state.fieldErrors && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <SubmitButton size="lg" disabled={!aiReady} pendingLabel="Enviando…">Executar diagnóstico</SubmitButton>
+      <SubmitButton size="lg" disabled={!aiReady} pendingLabel="Enviando…">{submitLabel}</SubmitButton>
     </form>
   );
 }
