@@ -50,7 +50,9 @@ export async function extractLinkedinSnapshot(
     prompt: `Estruture o conteúdo acima como um perfil do LinkedIn. ${
       source === "resume"
         ? "O conteúdo é um currículo: use-o como aproximação do perfil e deixe vazias as seções que não existem em currículos (Em destaque, recomendações)."
-        : "O conteúdo veio do LinkedIn (exportação em PDF ou texto copiado da página)."
+        : source === "paste"
+          ? "O conteúdo foi copiado da página do perfil no LinkedIn: ignore tudo o que não pertence ao perfil da pessoa (menus, anúncios, 'Pessoas que talvez você conheça', 'Quem seus visitantes também viram', mensagens, análises de visualizações, atividades e publicações). Textos como '…ver mais' indicam trechos cortados: copie o que estiver visível."
+          : "O conteúdo veio da exportação em PDF do LinkedIn."
     } Copie textos de headline, sobre e descrições literalmente. Use string vazia, lista vazia ou null quando a informação não estiver presente.`,
     schema: linkedinSnapshotSchema,
     effort: "low",

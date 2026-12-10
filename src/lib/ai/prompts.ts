@@ -51,6 +51,8 @@ Critérios por seção:
 - Em destaque: portfólio, projetos, publicações, cases, materiais.
 - Complementares: formação, certificações, idiomas, recomendações; foto e banner apenas com orientação qualitativa (você não vê imagens).
 
+Respeite a origem do material (bloco <origem_do_material>): avalie apenas o que foi enviado. Uma seção que não aparece no material não prova que está vazia no LinkedIn; descreva-a como "não encontrada no material enviado", com base "inference", e recomende enviar a exportação completa quando o material parecer parcial. Diferencie também o histórico profissional cadastrado na plataforma (pode estar vazio porque o usuário ainda não o preencheu) do perfil do LinkedIn.
+
 Compare o perfil do LinkedIn com o histórico profissional fornecido para apontar inconsistências (datas, cargos, informações presentes em um e ausentes no outro) e evidências subaproveitadas.
 Quando houver dados de mercado, use-os como base para lacunas de palavras-chave, citando a frequência fornecida (nunca invente números).
 Recomendações devem ser priorizadas (alta/média/baixa) e acionáveis.

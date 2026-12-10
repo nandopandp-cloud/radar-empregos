@@ -11,14 +11,21 @@ import { db } from "@/lib/db";
 import { jobSearches, linkedinProfiles, profileDiagnostics, resumes } from "@/lib/db/schema";
 import { integrations } from "@/lib/env";
 import { extractFileText, FileExtractionError } from "@/lib/files/extract";
+import { checkProfileText } from "@/lib/linkedin/input-check";
 import { requireUserForAction } from "@/lib/session";
+
+/** Accepts "linkedin.com/in/x", "www.linkedin.com/in/x/" or a full URL. */
+function normalizeLinkedinUrl(v: string) {
+  const withProtocol = /^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`;
+  return withProtocol.replace(/[?#].*$/, "").replace(/\/+$/, "");
+}
 
 const baseSchema = z.object({
   source: z.enum(["pdf", "paste", "resume", "manual"]),
   url: z
     .string()
     .trim()
-    .transform((v) => (v === "" ? null : v))
+    .transform((v) => (v === "" ? null : normalizeLinkedinUrl(v)))
     .nullable()
     .refine((v) => v === null || /^https?:\/\/([a-z]{2,3}\.)?(www\.)?linkedin\.com\/in\/[^/\s]+/i.test(v), "Use a URL pública do perfil (linkedin.com/in/…)."),
   jobSearchId: z
@@ -48,7 +55,12 @@ export async function createDiagnostic(_: ActionState, formData: FormData): Prom
       rawText = (await extractFileText(file)).text;
     } else if (source === "paste") {
       rawText = String(formData.get("content") ?? "").trim();
-      if (rawText.length < 200) return { ok: false, fieldErrors: { content: ["Cole o conteúdo completo do perfil (mínimo de 200 caracteres)."] }, error: "Revise os campos destacados." };
+      if (!rawText) {
+        const msg = url
+          ? "O LinkedIn não permite ler o perfil a partir do link. Clique em “Abrir meu perfil”, copie a página (Cmd/Ctrl + A, Cmd/Ctrl + C) e cole no campo — ou envie o PDF."
+          : "Cole o conteúdo da página do seu perfil.";
+        return { ok: false, error: msg, fieldErrors: { content: [msg] } };
+      }
     } else if (source === "resume") {
       const resume = await db.query.resumes.findFirst({
         where: eq(resumes.userId, user.id),
@@ -76,6 +88,12 @@ export async function createDiagnostic(_: ActionState, formData: FormData): Prom
       ].join("\n\n");
     }
     if (rawText.length > 120_000) return { ok: false, error: "Conteúdo muito longo (máx. 120.000 caracteres)." };
+    // Never analyse a cover page, portfolio or image-only PDF as if it were the profile.
+    const check = checkProfileText(rawText, source);
+    if (!check.ok) {
+      const field = source === "pdf" ? "file" : source === "paste" ? "content" : undefined;
+      return { ok: false, error: check.reason, fieldErrors: field ? { [field]: [check.reason!] } : undefined };
+    }
 
     if (jobSearchId) {
       const own = await db.query.jobSearches.findFirst({

@@ -15,12 +15,15 @@ import { BasisBadge, Checklist, FindingList, TermChips } from "@/components/diag
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { DiagnosticResult } from "@/lib/ai/flows/diagnostic";
 import { db } from "@/lib/db";
 import { linkedinProfiles, profileDiagnostics } from "@/lib/db/schema";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { checkProfileText, type ProfileSource } from "@/lib/linkedin/input-check";
 import { effectiveStatus, STALE_MESSAGE } from "@/lib/runs";
 import { requireUser } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Resultado do diagnóstico" };
 export const maxDuration = 300;
@@ -49,7 +52,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!diag) notFound();
   const snapshot = await db.query.linkedinProfiles.findFirst({
     where: and(eq(linkedinProfiles.id, diag.linkedinProfileId), eq(linkedinProfiles.userId, user.id)),
-    columns: { url: true, source: true },
+    columns: { url: true, source: true, rawText: true },
   });
   const status = effectiveStatus(diag.status, diag.startedAt, diag.createdAt);
 
@@ -115,10 +118,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
             <CardDescription>Composição transparente — veja os critérios ao lado.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            <div className="flex items-center gap-5">
-              <ScoreRing value={diag.score} size={112} label="de 100" />
-              <p className="text-sm leading-relaxed text-muted-foreground">{r.summary}</p>
-            </div>
+            <ScoreRing value={diag.score} size={112} label="de 100" />
+            <p className="text-sm leading-relaxed text-muted-foreground">{r.summary}</p>
             {r.market && (
               <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
                 Referência de mercado: {r.market.sampleSize} vagas ({r.market.searches.map((s) => `${s.role} · ${s.country} · ${formatDate(s.date)}`).join("; ")}).
@@ -135,6 +136,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </CardContent>
         </Card>
       </div>
+
+      {snapshot && <AnalyzedMaterial source={snapshot.source} rawText={snapshot.rawText} />}
 
       <Card>
         <CardHeader>
@@ -270,6 +273,45 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         </Button>
       </div>
     </>
+  );
+}
+
+const MATERIAL_LABEL: Record<string, string> = {
+  pdf: "PDF enviado",
+  paste: "Conteúdo colado",
+  resume: "Currículo importado",
+  manual: "Preenchimento manual",
+};
+
+/** Shows exactly what the analysis read, so a wrong file is obvious. */
+function AnalyzedMaterial({ source, rawText }: { source: string; rawText: string }) {
+  const check = checkProfileText(rawText, source as ProfileSource);
+  return (
+    <Collapsible className={cn("rounded-xl border bg-card", !check.ok && "border-warning/50 bg-warning-soft/40")}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="space-y-0.5">
+          <p className="text-sm font-medium">Material analisado</p>
+          <p className="text-xs text-muted-foreground">
+            {MATERIAL_LABEL[source] ?? source} · {check.chars.toLocaleString("pt-BR")} caracteres lidos
+            {check.sections.length ? ` · seções identificadas: ${check.sections.length}` : " · nenhuma seção do LinkedIn identificada"}
+          </p>
+        </div>
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" size="sm">Ver texto lido</Button>
+        </CollapsibleTrigger>
+      </div>
+      {!check.ok && (
+        <p className="border-t border-warning/40 px-5 py-3 text-sm">
+          <strong>Este diagnóstico partiu de um material incompleto.</strong> {check.reason} Os pontos marcados como ausentes podem
+          existir no seu LinkedIn — exclua este diagnóstico e gere outro com a exportação do perfil.
+        </p>
+      )}
+      <CollapsibleContent>
+        <pre className="max-h-96 overflow-auto border-t bg-muted/30 px-5 py-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+          {rawText}
+        </pre>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

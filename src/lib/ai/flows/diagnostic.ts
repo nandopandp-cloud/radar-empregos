@@ -11,6 +11,7 @@ import { QUALITY_ANALYST } from "@/lib/ai/prompts";
 import { diagnosticSchema, type DiagnosticOutput } from "@/lib/ai/schemas";
 import { getMarketContext } from "@/lib/data/market";
 import { getProfileBundle } from "@/lib/data/profile";
+import { renderProvenance } from "@/lib/linkedin/input-check";
 import { db } from "@/lib/db";
 import {
   linkedinProfiles,
@@ -81,7 +82,7 @@ export async function runDiagnostic(diagnosticId: string) {
       flow: "quality_analyst.diagnostic",
       system: QUALITY_ANALYST,
       context: [renderCandidateContext(bundle), renderMarketContext(market)].join("\n\n"),
-      prompt: `${renderLinkedinSnapshot(snapshot)}\n\nFaça o diagnóstico completo do perfil do LinkedIn acima em relação aos objetivos profissionais e ao histórico. Avalie cada seção (headline, about, experience, skills, featured, complementary) com a rubrica de 0 a 10. Liste pontos fortes, fracos, informações ausentes, problemas de posicionamento, inconsistências entre LinkedIn e histórico, oportunidades e recomendações priorizadas.`,
+      prompt: `${renderProvenance(snapshotRow.source, snapshotRow.rawText)}\n\n${renderLinkedinSnapshot(snapshot)}\n\nFaça o diagnóstico completo do perfil do LinkedIn acima em relação aos objetivos profissionais e ao histórico. Avalie cada seção (headline, about, experience, skills, featured, complementary) com a rubrica de 0 a 10. Liste pontos fortes, fracos, informações ausentes, problemas de posicionamento, inconsistências entre LinkedIn e histórico, oportunidades e recomendações priorizadas.`,
       schema: diagnosticSchema,
       effort: "high",
     });
